@@ -1,8 +1,37 @@
-# helm-kubernetes-demo
+# DevOps & Cloud Engineering Portfolio: Kubernetes and Helm
 
-A personal learning project: a small web application packaged as a **Helm chart** and deployed to **Kubernetes**, with a CI pipeline that lints the chart and installs it on a throwaway `kind` cluster.
+[![helm-ci](https://github.com/maxyana84-lab/helm-kubernetes-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/maxyana84-lab/helm-kubernetes-demo/actions/workflows/ci.yml)
 
-## What is in the chart (`charts/webapp`)
+Hands-on DevOps / cloud engineering projects: applications packaged as **Helm charts**, deployed to **Kubernetes**, validated by a **GitHub Actions** pipeline, plus an **AWS EKS** autoscaling exercise. Every project says plainly what was tested on a real cluster and what was only rendered and validated.
+
+## Projects at a glance
+
+| # | Project | Skills shown | Where |
+|---|---|---|---|
+| 1 | **Hardened web app chart**: Deployment, Service, ConfigMap, Ingress, HPA, per-environment values | Helm templating, probes, resource limits, pod security (non-root, read-only FS, seccomp), install / upgrade / rollback on `kind` in CI | [`charts/webapp`](charts/webapp) |
+| 2 | **Multi-environment three-tier app**: frontend, API, PostgreSQL for dev / staging / prod | Environment-driven values, StatefulSet vs external RDS, PDB, HPA with `required` checks, SealedSecrets, External Secrets (AWS), cert-manager TLS, ServiceMonitor / PrometheusRule | [`charts/myapp`](charts/myapp) |
+| 3 | **Library + umbrella charts**: four microservices built from one shared library | Reusable named templates, chart dependencies and conditions, NetworkPolicies, anti-affinity, topology spread | [`exercise-2/`](exercise-2) |
+| 4 | **Blue-green deployment with canary traffic splitting** | Helm hooks with weights, NGINX canary Ingress, automated smoke test and cutover, rollback path, least-privilege RBAC, Prometheus alert rule; tested on `kind` | [`exercise-3/bluegreen`](exercise-3/bluegreen) |
+| 5 | **Cluster Autoscaler on AWS EKS** | eksctl ClusterConfig, least-privilege IAM policy, IRSA / OIDC, Helm install, scale-up / scale-down testing | [`exercise-4-cluster-autoscaler/`](exercise-4-cluster-autoscaler) |
+
+## Tech stack
+
+Kubernetes · Helm 3 · GitHub Actions · kind · AWS (EKS, IAM, IRSA, RDS, Secrets Manager) · eksctl · NGINX Ingress · cert-manager · Sealed Secrets · External Secrets Operator · Prometheus Operator
+
+## How the pipeline checks the work
+
+Each project has its own CI job (see [CI](#ci-githubworkflowsciyml) below): linting and rendering every chart for every environment, asserting resource counts, making sure invalid values really fail, and a full install / upgrade / rollback of the web app on a throwaway `kind` cluster.
+
+---
+
+# Project details
+
+## Project 1: hardened web app chart (`charts/webapp`)
+
+A small web application packaged as a Helm chart, with a CI pipeline that lints the chart and installs it on a throwaway `kind` cluster.
+
+### What is in the chart
+
 
 | Resource | Purpose |
 |---|---|
@@ -15,7 +44,7 @@ A personal learning project: a small web application packaged as a **Helm chart*
 
 Environment-specific settings live in values files: `values.yaml` (defaults), `values-dev.yaml`, `values-prod.yaml` (3+ replicas, ingress and HPA on, bigger limits).
 
-## Usage
+### Usage
 
 ```bash
 # render manifests without a cluster
@@ -36,24 +65,11 @@ helm rollback demo 1 --wait
 helm uninstall demo
 ```
 
-## CI (`.github/workflows/ci.yml`)
-
-| Job | What it checks |
-|---|---|
-| `lint-and-template` | `helm lint` of `charts/webapp` with the default, dev and prod values, then `helm template` |
-| `install-on-kind` | creates a `kind` cluster, `helm install --wait` with dev values, smoke-tests the page through a port-forward, then `helm upgrade` and `helm rollback` (`charts/webapp`) |
-| `myapp-multi-env` | lint and render of `charts/myapp` for dev, staging and prod: resource sets per environment, `required` failure without `targetCPU` |
-| `exercise-2-library-umbrella` | builds the library and the sub-charts, lints `platform`, checks 4/4/4/1 resources and 3/3/3/1 with `notification-service` disabled |
-| `exercise-3-bluegreen` | lint and render of the blue-green chart: resource counts, hook weights, canary annotation, weight validation, rollback render, replicas that follow the hooks |
-| `exercise-4-cluster-autoscaler` | validates the IAM policy, the eksctl ClusterConfig, the stress Deployment and the Helm values |
-
-Everything except `install-on-kind` only renders and validates files: nothing in CI runs the blue-green hooks or touches AWS.
-
-## Notes
+### Notes
 
 This is a hands-on practice project, not a production deployment. The image is a public nginx image used only to have something to run; the point of the project is the chart structure, values per environment, health probes, security context, and the install/upgrade/rollback workflow.
 
-## Multi-environment chart (`charts/myapp`)
+## Project 2: multi-environment chart (`charts/myapp`)
 
 A three-tier app (Node.js frontend, FastAPI backend, PostgreSQL) in a single chart. Everything environment-specific lives in `values-dev.yaml`, `values-staging.yaml` and `values-prod.yaml` (no `--set`); `values.yaml` holds dev-friendly defaults.
 
@@ -86,7 +102,7 @@ kubectl create secret generic myapp-secrets --dry-run=client \
 ```
 Paste the two values into `secrets.sealed.encryptedData` in `values-staging.yaml`. The `--scope cluster-wide` flag is needed because the chart names the secret `<release>-myapp-secrets`.
 
-## Exercise 2: library chart + umbrella chart (`exercise-2/`)
+## Project 3: library chart + umbrella chart (`exercise-2/`)
 
 - `trtech-lib/`: library chart (`type: library`) with named templates: `trtech-lib.labels`, `.deployment` (probes with configurable paths, resources, anti-affinity, `topologySpreadConstraints`), `.service`, `.networkpolicy` (ingress only from namespaces labelled `role: frontend`), `.podantiaffinity`, `.pdb`.
 - `services/{auth,user,payment,notification}-service`: sub-charts whose templates are one-liners like `{{ include "trtech-lib.deployment" . }}`. `payment-service` also renders a PodDisruptionBudget (`minAvailable: 2`).
@@ -101,7 +117,7 @@ helm template platform ./platform --set notification-service.enabled=false   # 3
 ```
 Generated `*.tgz` files are git-ignored; CI runs `build.sh` first.
 
-## Exercise 3: blue-green deployment with traffic splitting (`exercise-3/bluegreen/`)
+## Project 4: blue-green deployment with traffic splitting (`exercise-3/bluegreen/`)
 
 Two Deployments (`<release>-blue` stable, `<release>-green` candidate) are rendered on every install. Only native Kubernetes resources are used: Service selectors and NGINX Ingress canary annotations, no service mesh.
 
@@ -133,6 +149,19 @@ Notes:
 - **What was run on a real cluster** (kind, outside CI, Helm 3): `helm install` (blue 2/2, green 0/0, Service on blue), `helm upgrade` (green scaled up by the pre-upgrade hook, smoke test `pass`, cutover: Service on green, blue scaled to 0), `rollback.enabled=true` (blue back to 2/2, Service on blue, green 0) and a failing smoke test (`canary.tests.expectedStatus=418`: the upgrade fails in the cutover Job, green goes back to 0, the Service stays on blue). The first run found the replicas problem described above.
 - **What was not run:** real traffic through the NGINX canary Ingress (the weights are only checked as annotations), the PrometheusRule (the kind cluster has no Prometheus CRDs) and **a second normal upgrade after a cutover**. Helm reverts the live changes of the hooks (blue scaled to 0, Service on green), so such an upgrade scales blue up again and points the Service at it until the hooks switch back to green: expect a short window in which the Service selects blue pods that are still starting. A cleaner release cycle is to swap the roles in the values first (`blue.image.tag` = the version that is live now, `green.image.tag` = the new candidate, `activeSlot: blue`). Making the chart read the live state with `lookup` would remove the problem; it needs a cluster to test.
 
-## Exercise: Cluster Autoscaler on EKS (`exercise-4-cluster-autoscaler/`)
+## Project 5: Cluster Autoscaler on EKS (`exercise-4-cluster-autoscaler/`)
 
 Written deliverables for deploying and testing Cluster Autoscaler on an EKS cluster: eksctl `ClusterConfig` (managed node group 2-6 x `t3.medium`, OIDC), the least-privilege IAM policy, the IRSA and Helm commands, the `batch-processor` stress Deployment, the clean-up commands and the answers to the scale-up, scale-down and conceptual questions. See the README in that folder. CI validates the policy and the YAML files; nothing in this repository creates AWS resources.
+
+## CI (`.github/workflows/ci.yml`)
+
+| Job | What it checks |
+|---|---|
+| `lint-and-template` | `helm lint` of `charts/webapp` with the default, dev and prod values, then `helm template` |
+| `install-on-kind` | creates a `kind` cluster, `helm install --wait` with dev values, smoke-tests the page through a port-forward, then `helm upgrade` and `helm rollback` (`charts/webapp`) |
+| `myapp-multi-env` | lint and render of `charts/myapp` for dev, staging and prod: resource sets per environment, `required` failure without `targetCPU` |
+| `exercise-2-library-umbrella` | builds the library and the sub-charts, lints `platform`, checks 4/4/4/1 resources and 3/3/3/1 with `notification-service` disabled |
+| `exercise-3-bluegreen` | lint and render of the blue-green chart: resource counts, hook weights, canary annotation, weight validation, rollback render, replicas that follow the hooks |
+| `exercise-4-cluster-autoscaler` | validates the IAM policy, the eksctl ClusterConfig, the stress Deployment and the Helm values |
+
+Everything except `install-on-kind` only renders and validates files: nothing in CI runs the blue-green hooks or touches AWS.
