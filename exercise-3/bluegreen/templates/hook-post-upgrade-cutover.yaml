@@ -33,6 +33,8 @@ spec:
               if [ "$result" = "pass" ]; then
                 echo "smoke tests passed: switching $PRIMARY_SVC to green and scaling blue to 0"
                 kubectl patch service "$PRIMARY_SVC" -p '{"spec":{"selector":{"slot":"green"}}}'
+                echo "draining: blue keeps serving for ${DRAIN_SECONDS}s while the ingress moves to green"
+                sleep "$DRAIN_SECONDS"
                 scale "$BLUE" 0
               else
                 echo "smoke tests did not pass (result: ${result:-none}): scaling green to 0" >&2

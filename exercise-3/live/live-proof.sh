@@ -5,10 +5,12 @@
 #   1. install            blue serves, green is empty
 #   2. failed release     smoke test expects 418: Helm must fail, traffic must stay on blue
 #   3. release            hooks scale green, smoke test passes, cutover to green
-#   4. rollback           rollback.enabled=true: traffic back to blue
-#   5. canary split       1000 requests per weight (0, 10, 50, 100) through the canary Ingress
+#   4. second release     another release while green is live (the case Helm used to break by
+#                         reverting the hooks' changes): must stay on green without errors
+#   5. rollback           rollback.enabled=true: traffic back to blue
+#   6. canary split       1000 requests per weight (0, 10, 50, 100) through the canary Ingress
 #
-# Phases 2-4 must not lose a single request. Results: $OUT/results.json, $OUT/summary.md,
+# Phases 2-5 must not lose a single request. Results: $OUT/results.json, $OUT/summary.md,
 # shields.io endpoint badges in $OUT/badges/. Needs kubectl, helm, curl, jq and an ingress on localhost:80.
 set -euo pipefail
 
@@ -98,10 +100,21 @@ check "release: blue scaled to 0" is "$(replicas blue)" 0
 check "release: traffic ends on green" is "$(tail -1 "$OUT/release.log" | cut -d' ' -f3)" green
 check "release: no request failed" is "$(errors_in release)" 0
 
-# ---- 4. rollback
-step "4. rollback (rollback.enabled=true)"
+# ---- 4. second release while green is live
+step "4. second release after the cutover"
+traffic_start second-release
+helm upgrade "$REL" "$CHART" -f "$VALUES" -f exercise-3/live/values-live-next.yaml --wait --timeout 300s
+traffic_stop
+check "second release: Service still selects green" is "$(selector)" green
+check "second release: blue stays at 0" is "$(replicas blue)" 0
+check "second release: green runs the new version" is "$(kubectl get deployment "$NAME-green" -o jsonpath='{.spec.template.spec.containers[0].env[1].value}')" next
+check "second release: traffic ends on green" is "$(tail -1 "$OUT/second-release.log" | cut -d' ' -f3)" green
+check "second release: no request failed" is "$(errors_in second-release)" 0
+
+# ---- 5. rollback
+step "5. rollback (rollback.enabled=true)"
 traffic_start rollback
-helm upgrade "$REL" "$CHART" -f "$VALUES" --set rollback.enabled=true --wait --timeout 300s
+helm upgrade "$REL" "$CHART" -f "$VALUES" -f exercise-3/live/values-live-next.yaml --set rollback.enabled=true --wait --timeout 300s
 traffic_stop
 check "rollback: Service selects blue" is "$(selector)" blue
 check "rollback: green scaled to 0" is "$(replicas green)" 0
@@ -109,8 +122,8 @@ check "rollback: traffic ends on blue" is "$(tail -1 "$OUT/rollback.log" | cut -
 check "rollback: no request failed" is "$(errors_in rollback)" 0
 helm history "$REL" | tee "$OUT/helm-history.txt"
 
-# ---- 5. canary split, rendered from the chart (no hooks), in its own namespace
-step "5. canary split through the NGINX canary Ingress"
+# ---- 6. canary split, rendered from the chart (no hooks), in its own namespace
+step "6. canary split through the NGINX canary Ingress"
 kubectl create namespace canary --dry-run=client -o yaml | kubectl apply -f -
 for w in 0 10 50 100; do
   helm template cn "$CHART" -n canary -f "$VALUES" --no-hooks \

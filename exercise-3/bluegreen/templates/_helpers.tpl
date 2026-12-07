@@ -43,6 +43,7 @@ helm.sh/chart: {{ printf "%s-%s" .root.Chart.Name .root.Chart.Version | replace 
 - {name: PRIMARY_SVC, value: {{ include "bg.fullname" . | quote }}}
 - {name: BLUE_DEFAULT_REPLICAS, value: {{ .Values.blue.replicas | quote }}}
 - {name: TIMEOUT, value: {{ .Values.hooks.timeoutSeconds | quote }}}
+- {name: DRAIN_SECONDS, value: {{ .Values.hooks.drainSeconds | quote }}}
 {{- end -}}
 
 {{/* Shell helpers: wait for a Deployment to finish rolling out (kubectl get only) and scale it (kubectl patch only). */}}

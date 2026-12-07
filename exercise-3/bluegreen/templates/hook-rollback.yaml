@@ -34,6 +34,8 @@ spec:
               [ "${n:-0}" -ge 1 ] || { scale "$BLUE" "$BLUE_DEFAULT_REPLICAS"; }
               wait_rollout "$BLUE"
               kubectl patch service "$PRIMARY_SVC" -p '{"spec":{"selector":{"slot":"blue"}}}'
+              echo "draining: green keeps serving for ${DRAIN_SECONDS}s while the ingress moves to blue"
+              sleep "$DRAIN_SECONDS"
               scale "$GREEN" 0
               kubectl annotate deployment "$GREEN" bluegreen-smoke-result=rolled-back --overwrite
               echo "rolled back: $PRIMARY_SVC -> blue, $GREEN scaled to 0"
