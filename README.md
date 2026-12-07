@@ -2,6 +2,8 @@
 
 [![helm-ci](https://github.com/maxyana84-lab/helm-kubernetes-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/maxyana84-lab/helm-kubernetes-demo/actions/workflows/ci.yml)
 
+**Interactive portfolio site:** [`docs/index.html`](docs/index.html), with a live cluster simulator where you can run the blue-green release, a failed release, a rollback and the Cluster Autoscaler. To host it, turn on GitHub Pages (Settings → Pages → branch `main`, folder `/docs`).
+
 Hands-on DevOps / cloud engineering projects: applications packaged as **Helm charts**, deployed to **Kubernetes**, validated by a **GitHub Actions** pipeline, plus an **AWS EKS** autoscaling exercise. Every project says plainly what was tested on a real cluster and what was only rendered and validated.
 
 ## Projects at a glance
