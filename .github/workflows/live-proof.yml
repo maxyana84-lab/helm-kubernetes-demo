@@ -32,6 +32,11 @@ jobs:
           kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.12.1/deploy/static/provider/kind/deploy.yaml
           kubectl -n ingress-nginx wait --for=condition=complete job --all --timeout=180s
           kubectl -n ingress-nginx wait --for=condition=ready pod -l app.kubernetes.io/component=controller --timeout=180s
+          # the admission webhook starts answering a few seconds after the pod is Ready
+          for i in $(seq 30); do
+            kubectl create ingress webhook-probe --class=nginx --rule="probe.local/*=probe:80" --dry-run=server -o name && break
+            sleep 4
+          done
       - name: Run the live proof
         run: exercise-3/live/live-proof.sh
       - name: Cluster state (on failure)
