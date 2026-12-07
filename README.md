@@ -3,7 +3,7 @@
 [![helm-ci](https://github.com/maxyana84-lab/helm-kubernetes-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/maxyana84-lab/helm-kubernetes-demo/actions/workflows/ci.yml)
 [![live-proof](https://github.com/maxyana84-lab/helm-kubernetes-demo/actions/workflows/live-proof.yml/badge.svg)](https://github.com/maxyana84-lab/helm-kubernetes-demo/actions/workflows/live-proof.yml)
 
-**Interactive portfolio site:** [`docs/index.html`](docs/index.html), with a live cluster simulator where you can run the blue-green release, a failed release, a rollback and the Cluster Autoscaler. To host it with the latest live-proof results, set Settings → Pages → Source to **GitHub Actions**; the `live-proof` workflow publishes it on every push to `main`.
+**Interactive portfolio site: [maxyana84-lab.github.io/helm-kubernetes-demo](https://maxyana84-lab.github.io/helm-kubernetes-demo/)**, with a live cluster simulator (blue-green release, failed release, rollback, Cluster Autoscaler) and the results of the latest live proof. The `live-proof` workflow republishes it from [`docs/`](docs/index.html) on every push to `main`.
 
 Hands-on DevOps / cloud engineering projects: applications packaged as **Helm charts**, deployed to **Kubernetes**, validated by a **GitHub Actions** pipeline, plus an **AWS EKS** autoscaling exercise. Every project says plainly what was tested on a real cluster and what was only rendered and validated.
 
