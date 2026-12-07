@@ -19,6 +19,9 @@ green:
   replicas: 0
   image: {repository: mccutchen/go-httpbin, tag: v2.15.0}
 
+# Extra environment variables for both slots, e.g. [{name: USE_REAL_HOSTNAME, value: "true"}]
+env: []
+
 resources:
   requests: {cpu: 50m, memory: 64Mi}
   limits: {cpu: 200m, memory: 128Mi}

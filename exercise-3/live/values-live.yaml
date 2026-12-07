@@ -1,0 +1,12 @@
+# Values for the live proof on kind (see live-proof.sh).
+ingress:
+  host: bluegreen.local
+# go-httpbin answers /hostname with the real pod name, so every response tells which slot served it.
+env:
+  - {name: USE_REAL_HOSTNAME, value: "true"}
+hooks:
+  timeoutSeconds: 180
+monitoring:
+  # kind has no Prometheus Operator CRDs; the alert itself is covered by the promtool tests.
+  prometheusRule:
+    enabled: false

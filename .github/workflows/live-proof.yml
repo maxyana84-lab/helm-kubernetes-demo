@@ -1,0 +1,75 @@
+name: live-proof
+
+# Runs the blue-green chart on a real kind cluster under continuous traffic:
+# failed release, release with cutover, rollback, and the NGINX canary split.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-proof-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bluegreen-on-kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Create kind cluster (host port 80 for the ingress)
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: live
+          config: exercise-3/live/kind.yaml
+      - name: Install ingress-nginx
+        run: |
+          kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.12.1/deploy/static/provider/kind/deploy.yaml
+          kubectl -n ingress-nginx wait --for=condition=complete job --all --timeout=180s
+          kubectl -n ingress-nginx wait --for=condition=ready pod -l app.kubernetes.io/component=controller --timeout=180s
+      - name: Run the live proof
+        run: exercise-3/live/live-proof.sh
+      - name: Cluster state (on failure)
+        if: failure()
+        run: |
+          kubectl get deploy,svc,ingress,jobs,pods -A -o wide || true
+          for j in $(kubectl get jobs -o name 2>/dev/null); do echo "--- $j"; kubectl logs "$j" --all-containers --tail=50 || true; done
+          kubectl -n ingress-nginx logs deploy/ingress-nginx-controller --tail=80 || true
+          kubectl get events -A --sort-by=.lastTimestamp | tail -60 || true
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-proof
+          path: live-proof/
+          if-no-files-found: ignore
+
+  # Publishes the portfolio site (docs/) with the latest results. Needs Settings → Pages → Source: GitHub Actions.
+  publish-pages:
+    needs: bluegreen-on-kind
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: live-proof
+          path: site/live-proof
+      - name: Assemble site
+        run: cp -r docs/. site/ && ls -R site | head -40
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

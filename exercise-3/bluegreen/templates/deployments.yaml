@@ -41,6 +41,10 @@ spec:
           image: "{{ $cfg.image.repository }}:{{ $cfg.image.tag }}"
           ports:
             - {name: http, containerPort: {{ $.Values.containerPort }}}
+          {{- with $.Values.env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           readinessProbe:
             httpGet: {path: {{ $.Values.probes.path }}, port: http}
           livenessProbe:

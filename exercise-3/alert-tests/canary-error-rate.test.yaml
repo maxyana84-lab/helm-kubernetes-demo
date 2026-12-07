@@ -1,0 +1,62 @@
+# promtool unit tests for the CanaryErrorRateHigh alert rendered by the bluegreen chart.
+# CI renders the rule into /tmp/bg-rules.yaml first:
+#   helm template bg exercise-3/bluegreen -s templates/prometheusrule.yaml | yq '.spec' > /tmp/bg-rules.yaml
+#   promtool test rules exercise-3/alert-tests/canary-error-rate.test.yaml
+rule_files: [/tmp/bg-rules.yaml]
+evaluation_interval: 30s
+
+tests:
+  # 1. green answers 10% 5xx: pending after 1m, firing once it has lasted the full 2m window
+  - interval: 30s
+    input_series:
+      - series: 'http_requests_total{namespace="default",pod="bg-bluegreen-green-7d9f-abcde",code="200"}'
+        values: '0+90x20'
+      - series: 'http_requests_total{namespace="default",pod="bg-bluegreen-green-7d9f-abcde",code="500"}'
+        values: '0+10x20'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: CanaryErrorRateHigh
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: CanaryErrorRateHigh
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "Green deployment bg-bluegreen-green returns more than 5% 5xx over 2m"
+              description: "Run helm upgrade --set rollback.enabled=true to roll traffic back to blue."
+
+  # 2. green answers 2% 5xx: below the 5% threshold, no alert
+  - interval: 30s
+    input_series:
+      - series: 'http_requests_total{namespace="default",pod="bg-bluegreen-green-7d9f-abcde",code="200"}'
+        values: '0+98x20'
+      - series: 'http_requests_total{namespace="default",pod="bg-bluegreen-green-7d9f-abcde",code="503"}'
+        values: '0+2x20'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: CanaryErrorRateHigh
+        exp_alerts: []
+
+  # 3. blue fails, green is healthy: the alert watches the candidate only
+  - interval: 30s
+    input_series:
+      - series: 'http_requests_total{namespace="default",pod="bg-bluegreen-blue-5c4b-fghij",code="500"}'
+        values: '0+50x20'
+      - series: 'http_requests_total{namespace="default",pod="bg-bluegreen-green-7d9f-abcde",code="200"}'
+        values: '0+100x20'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: CanaryErrorRateHigh
+        exp_alerts: []
+
+  # 4. a green pod with the same name in another namespace: not this release
+  - interval: 30s
+    input_series:
+      - series: 'http_requests_total{namespace="staging",pod="bg-bluegreen-green-7d9f-abcde",code="500"}'
+        values: '0+50x20'
+      - series: 'http_requests_total{namespace="default",pod="bg-bluegreen-green-7d9f-abcde",code="200"}'
+        values: '0+100x20'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: CanaryErrorRateHigh
+        exp_alerts: []

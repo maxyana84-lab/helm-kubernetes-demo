@@ -102,6 +102,18 @@ jobs:
           [ "$(reps)" = "$(printf 'bg-bluegreen-blue=2\nbg-bluegreen-green=0')" ]
           [ "$(reps --is-upgrade)" = "$(printf 'bg-bluegreen-blue=2\nbg-bluegreen-green=2')" ]
           [ "$(reps --is-upgrade --set rollback.enabled=true)" = "$(printf 'bg-bluegreen-blue=2\nbg-bluegreen-green=0')" ]
+      - name: Optional env is rendered into both slots
+        working-directory: exercise-3/bluegreen
+        run: |
+          [ "$(helm template bg . --set 'env[0].name=USE_REAL_HOSTNAME' --set-string 'env[0].value=true' | grep -c 'name: USE_REAL_HOSTNAME')" = 2 ]
+          if helm template bg . -s templates/deployments.yaml | grep -q ' env:'; then echo "env must be absent by default"; exit 1; fi
+      - name: Alert rule unit tests (promtool)
+        run: |
+          curl -fsSL https://github.com/prometheus/prometheus/releases/download/v2.54.1/prometheus-2.54.1.linux-amd64.tar.gz \
+            | tar xz --strip-components=1 prometheus-2.54.1.linux-amd64/promtool
+          helm template bg exercise-3/bluegreen -s templates/prometheusrule.yaml | yq '.spec' > /tmp/bg-rules.yaml
+          ./promtool check rules /tmp/bg-rules.yaml
+          ./promtool test rules exercise-3/alert-tests/canary-error-rate.test.yaml
       - name: Rollback renders only the rollback hook
         working-directory: exercise-3/bluegreen
         run: |
