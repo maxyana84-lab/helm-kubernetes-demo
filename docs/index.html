@@ -2,6 +2,16 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Maxim Shefter, DevOps & Cloud Engineer. Helm charts for Kubernetes and AWS EKS with blue-green releases measured on a live cluster: 0 failed requests.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://maxyana84-lab.github.io/helm-kubernetes-demo/">
+<meta property="og:title" content="Maxim Shefter · Kubernetes releases that test themselves">
+<meta property="og:description" content="Helm charts for Kubernetes and AWS EKS. Blue-green releases measured on a live cluster in CI: 0 failed requests. Try the cluster simulator.">
+<meta property="og:image" content="https://maxyana84-lab.github.io/helm-kubernetes-demo/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231240e0'/%3E%3Crect x='6' y='9' width='9' height='14' rx='2' fill='%237d9bff'/%3E%3Crect x='17' y='9' width='9' height='14' rx='2' fill='%233fd28a'/%3E%3C/svg%3E">
 <title>Kubernetes Helm Portfolio</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -121,6 +131,11 @@ nav a:hover{color:var(--cob-ink);text-decoration:underline}
 .phase b{font-weight:600}
 .phase .num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .phase .num strong{color:var(--pass)}
+.strip-c{grid-column:1/-1;position:relative;height:34px;cursor:crosshair;touch-action:pan-y}
+.strip-c canvas{position:absolute;inset:0;width:100%;height:100%}
+.lpbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;margin-top:12px}
+.lpbar .btn{padding:9px 16px;min-height:40px;font-size:14px}
+#lpRead{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;min-height:1.6em}
 .split{display:flex;height:10px;border-radius:2px;overflow:hidden;grid-column:1/-1;background:var(--zone)}
 .split i{display:block;height:100%}
 .canary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:18px}
@@ -159,7 +174,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
 </style>
 
 <nav aria-label="Sections">
-  <b>maxyana84-lab</b>
+  <b>Maxim Shefter <span style="font-weight:400;color:var(--mute)">· DevOps &amp; Cloud Engineer</span></b>
   <a href="#play">Live demo</a>
   <a href="#live">Live proof</a>
   <a href="#proof">Proof</a>
@@ -174,7 +189,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
       <h1>Kubernetes releases that test themselves before they take traffic</h1>
     </div>
     <div>
-      <p>DevOps and cloud engineering portfolio. Five Helm projects for Kubernetes and AWS EKS, every one checked by CI on each pull request.</p>
+      <p>I'm Maxim Shefter, a DevOps and cloud engineer. Five Helm projects for Kubernetes and AWS EKS, each checked by CI on every pull request, and one that proves its releases lose no traffic.</p>
       <ul class="tldr">
         <li>Blue-green releases with Helm hooks: scale up, smoke test, cut over or back out on their own</li>
         <li>One chart for dev, staging and prod, with SealedSecrets, External Secrets and TLS</li>
@@ -243,6 +258,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
     </div>
     <div>
       <div id="lpPhases"></div>
+      <div class="lpbar"><span id="lpRead">Each mark is one real HTTP request at its real time; gaps are slower answers, a failure would be red. Hover or tap to inspect.</span><button class="btn" id="lpReplay" type="button">▶ Replay the traffic</button></div>
       <div class="canary" id="lpCanary"></div>
       <p class="simnote">Canary: share of 1000 real requests that reached green at each weight.</p>
     </div>
@@ -335,24 +351,48 @@ $('#proofrows').innerHTML=projects.map(p=>`<tr><td data-l="Project"><b>${esc(p.t
 $('#stacklist').innerHTML=stack.map(s=>`<span>${esc(s)}</span>`).join('');
 
 /* ---------- live proof ---------- */
+/* fallback: run on main (ebcdc28); on Pages the real logs and results are loaded instead */
 const LP={phases:[
-  {phase:'failed-release',requests:481,errors:0,blue:481,green:0},
-  {phase:'release',requests:628,errors:0,blue:357,green:271},
-  {phase:'second-release',requests:746,errors:0,blue:0,green:746},
-  {phase:'rollback',requests:481,errors:0,blue:277,green:204}],
-  canary:[{weight:0,green_share:0},{weight:10,green_share:10.7},{weight:50,green_share:51.1},{weight:100,green_share:100}]};
+  {phase:'failed-release',requests:565,errors:0,blue:565,green:0,duration_s:36.4,rle:'b565'},
+  {phase:'release',requests:621,errors:0,blue:344,green:277,duration_s:39.6,rle:'b344 g277'},
+  {phase:'second-release',requests:728,errors:0,blue:0,green:728,duration_s:45.8,rle:'g728'},
+  {phase:'rollback',requests:475,errors:0,blue:265,green:210,duration_s:29.8,rle:'g210 b265'}],
+  canary:[{weight:0,green_share:0},{weight:10,green_share:9.5},{weight:50,green_share:50},{weight:100,green_share:100}]};
 const PN={'failed-release':'Failed release: traffic stays on blue','release':'Release: cutover to green','second-release':'Second release while green is live','rollback':'Rollback to blue'};
 const nf=n=>Number(n).toLocaleString('en-US');
+const SEQ={};          /* phase -> [{t (0..1), s:'b'|'g'|'x'|'n', sec, code}] */
+function fromRle(p){const out=[];String(p.rle||'').split(' ').forEach(tok=>{const k=tok[0],n=+tok.slice(1)||0;for(let i=0;i<n;i++)out.push({s:k,code:k==='x'?'5xx':'200'})});const N=out.length||1;out.forEach((o,i)=>{o.t=(i+.5)/N;o.sec=o.t*(p.duration_s||0)});return out}
+function fromLog(txt){const rows=txt.trim().split('\n').map(l=>l.split(' ')).filter(r=>r.length>=3);if(!rows.length)return null;const t0=+rows[0][0],t1=+rows[rows.length-1][0],D=Math.max(t1-t0,.001);
+  return rows.map(r=>{const ok=/^2/.test(r[1]);return{t:(+r[0]-t0)/D,sec:+r[0]-t0,code:r[1],s:!ok?'x':r[2]==='blue'?'b':r[2]==='green'?'g':'n'}})}
+let progress=1;
+function colors(){const cs=getComputedStyle(document.documentElement),g=v=>cs.getPropertyValue(v).trim();const probe=document.getElementById('lpRead');
+  const res=v=>{probe.style.color=`var(${v})`;const c=getComputedStyle(probe).color;probe.style.color='';return c};return{b:res('--sb'),g:res('--sg'),x:res('--fail'),n:res('--mute'),z:res('--line')}}
+function drawStrips(){const C=colors();document.querySelectorAll('.strip-c').forEach(box=>{const cv=box.querySelector('canvas'),seq=SEQ[box.dataset.p]||[];const W=box.clientWidth,H=box.clientHeight,dpr=window.devicePixelRatio||1;
+  cv.width=W*dpr;cv.height=H*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);x.clearRect(0,0,W,H);x.fillStyle=C.z;x.fillRect(0,H-1,W,1);
+  const w=Math.max(1,Math.min(3,W/Math.max(seq.length,1)*.8));
+  seq.forEach(o=>{if(o.t>progress)return;x.fillStyle=C[o.s]||C.n;const h=o.s==='x'?H:H-8;x.fillRect(o.t*(W-w),H-1-h,w,h)});
+  const sw=seq.findIndex((o,i)=>i&&o.s!==seq[i-1].s&&o.s!=='x');
+  if(sw>0&&seq[sw].t<=progress){const px=seq[sw].t*(W-w);x.fillStyle=getComputedStyle(document.body).color;x.fillRect(px-.5,0,1.5,H)}})}
 function renderLP(d,meta){
   const tot=d.phases.reduce((a,p)=>a+p.requests,0),err=d.phases.reduce((a,p)=>a+p.errors,0);
-  $('#lpErr').textContent=nf(err);$('#lpTot').textContent=nf(tot);
-  if(err)$('#lpErr').style.color='var(--fail)';
-  $('#lpPhases').innerHTML=d.phases.map(p=>{const n=Math.max(p.blue+p.green,1);return `<div class="phase"><b>${esc(PN[p.phase]||p.phase)}</b><span class="num"><strong>${nf(p.errors)}</strong> failed / ${nf(p.requests)}</span><div class="split" aria-label="${nf(p.blue)} served by blue, ${nf(p.green)} by green"><i style="width:${100*p.blue/n}%;background:var(--sb)"></i><i style="width:${100*p.green/n}%;background:var(--sg)"></i></div></div>`}).join('');
+  $('#lpErr').textContent=nf(err);$('#lpTot').textContent=nf(tot);$('#lpErr').style.color=err?'var(--fail)':'';
+  d.phases.forEach(p=>{if(!SEQ[p.phase]||!SEQ[p.phase].real)SEQ[p.phase]=Object.assign(p.rle?fromRle(p):fromRle({rle:`b${p.blue} g${p.green}`,duration_s:p.duration_s}),{real:false})});
+  $('#lpPhases').innerHTML=d.phases.map(p=>`<div class="phase"><b>${esc(PN[p.phase]||p.phase)}</b><span class="num"><strong>${nf(p.errors)}</strong> failed / ${nf(p.requests)}</span><div class="strip-c" data-p="${esc(p.phase)}" role="img" aria-label="${nf(p.requests)} requests: ${nf(p.blue)} served by blue, ${nf(p.green)} by green, ${nf(p.errors)} failed"><canvas></canvas></div></div>`).join('');
   $('#lpCanary').innerHTML=d.canary.map(c=>`<div><span>weight ${Number(c.weight)}%</span><strong>${Number(c.green_share).toFixed(1)}%</strong><span>to green</span></div>`).join('');
   if(meta){if(meta.run&&/^https:\/\/github\.com\//.test(meta.run))$('#lpRun').href=meta.run;$('#lpMeta').textContent=`Kubernetes ${meta.kubernetes||''} · ${String(meta.at||'').slice(0,10)}`}
+  drawStrips();
 }
 renderLP(LP);
-fetch('live-proof/results.json').then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.phases)&&d.phases.length)renderLP(d,d)}).catch(()=>{});
+const lpRo=new ResizeObserver(()=>drawStrips());lpRo.observe($('#lpPhases'));
+fetch('live-proof/results.json').then(r=>r.ok?r.json():null).then(d=>{
+  if(!d||!Array.isArray(d.phases)||!d.phases.length)return;
+  renderLP(d,d);
+  return Promise.all(d.phases.map(p=>fetch(`live-proof/${encodeURIComponent(p.phase)}.log`).then(r=>r.ok?r.text():null).then(t=>{const q=t&&fromLog(t);if(q){q.real=true;SEQ[p.phase]=q}}).catch(()=>{}))).then(drawStrips);
+}).catch(()=>{});
+$('#lpPhases').addEventListener('pointermove',e=>{const box=e.target.closest('.strip-c');if(!box)return;const seq=SEQ[box.dataset.p]||[];if(!seq.length)return;
+  const rc=box.getBoundingClientRect(),t=Math.min(1,Math.max(0,(e.clientX-rc.left)/rc.width));let k=0,best=9;seq.forEach((o,i)=>{const dd=Math.abs(o.t-t);if(dd<best){best=dd;k=i}});const o=seq[k];
+  $('#lpRead').textContent=`request ${nf(k+1)} of ${nf(seq.length)} · ${o.sec.toFixed(1)} s · HTTP ${o.code} · ${o.s==='b'?'served by blue':o.s==='g'?'served by green':o.s==='x'?'FAILED':'no slot'}${seq.real?'':' (approximate timing)'}`});
+$('#lpReplay').addEventListener('click',()=>{if(reduce){progress=1;drawStrips();return}const t0=performance.now(),D=4000;const step=n=>{progress=Math.min(1,(n-t0)/D);drawStrips();if(progress<1)requestAnimationFrame(step)};progress=0;requestAnimationFrame(step)});
 
 /* ---------- pipeline diagram ---------- */
 const fig=$('#fig');
