@@ -50,6 +50,12 @@ spec:
           image: "{{ $cfg.image.repository }}:{{ $cfg.image.tag }}"
           ports:
             - {name: http, containerPort: {{ $.Values.containerPort }}}
+          {{- with $.Values.preStopSleepSeconds }}
+          lifecycle:
+            # stay up while the ingress controller drops this pod from its endpoints (Kubernetes 1.30+)
+            preStop:
+              sleep: {seconds: {{ . }}}
+          {{- end }}
           {{- with $.Values.env }}
           env:
             {{- toYaml . | nindent 12 }}

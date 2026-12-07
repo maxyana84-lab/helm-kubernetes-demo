@@ -132,8 +132,8 @@ for w in 0 10 50 100; do
   kubectl -n canary rollout status deployment/cn-bluegreen-green --timeout=120s
   sleep 8   # let ingress-nginx pick up the new weight
   curl -s -H "Host: $CANARY_HOST" "http://localhost/hostname?[1-$REQS]" > "$OUT/canary-$w.txt" || true
-  blue=$(grep -o 'cn-bluegreen-blue-' "$OUT/canary-$w.txt" | wc -l | tr -d ' ')
-  green=$(grep -o 'cn-bluegreen-green-' "$OUT/canary-$w.txt" | wc -l | tr -d ' ')
+  blue=$( { grep -o 'cn-bluegreen-blue-' "$OUT/canary-$w.txt" || true; } | wc -l | tr -d ' ')
+  green=$( { grep -o 'cn-bluegreen-green-' "$OUT/canary-$w.txt" || true; } | wc -l | tr -d ' ')
   share=$(awk -v g="$green" -v n="$REQS" 'BEGIN { printf "%.1f", 100 * g / n }')
   echo "{\"weight\":$w,\"requests\":$REQS,\"blue\":$blue,\"green\":$green,\"green_share\":$share}" | tee -a "$OUT/canary.jsonl"
   check "canary $w%: all $REQS requests answered" is "$((blue + green))" "$REQS"

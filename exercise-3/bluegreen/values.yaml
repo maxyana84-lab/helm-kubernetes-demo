@@ -20,6 +20,10 @@ green:
   replicas: 0
   image: {repository: mccutchen/go-httpbin, tag: v2.15.0}
 
+# Seconds a stopping pod keeps serving (preStop sleep), so rolling updates of the live slot lose no
+# requests while the ingress controller updates its endpoints. 0 disables it. Needs Kubernetes 1.30+.
+preStopSleepSeconds: 5
+
 # Extra environment variables for both slots, e.g. [{name: USE_REAL_HOSTNAME, value: "true"}]
 env: []
 
