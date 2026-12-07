@@ -1,0 +1,5 @@
+# Layered on values-live.yaml for the "second release after a cutover" phase:
+# a changed pod template (new env var) makes it a real new version.
+env:
+  - {name: USE_REAL_HOSTNAME, value: "true"}
+  - {name: RELEASE, value: "next"}

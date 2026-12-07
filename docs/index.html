@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kubernetes Helm Portfolio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a portfolio shown to recruiters and engineers
+   IDEA a control-plane console: the visitor runs the real releases from the repo on a live cluster
+   PICTURE interactive cluster simulator: terminal + nodes, pods, traffic, Helm hooks, autoscaler
+   COLOUR white ground, black ink, cobalt #1240e0 strip, pale #eef2ff zones; slots blue/green, batch amber
+   TYPE Space Grotesk 600 + Inter, JetBrains Mono in the terminal
+   LAYOUT laptop: compact cobalt title strip, simulator full width beneath (cluster right, terminal left); phone: title, cluster, terminal */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d12,#e9ecf5);--mute:light-dark(#4a5263,#a3abc2);--line:light-dark(#d5dbea,#26304a);--zone:light-dark(#eef2ff,#121a33);--cobalt:#1240e0;--cob-ink:light-dark(#1240e0,#7d9bff);--pass:light-dark(#0a8f4f,#3fd28a);--fail:light-dark(#c62828,#ff7b7b);--sb:light-dark(#1240e0,#5b7fff);--sg:light-dark(#0a8f4f,#2fbf7a);--sa:light-dark(#d98a00,#f0b23a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.08;margin:0}
+h2{font-size:clamp(26px,3.2vw,36px);margin-bottom:10px}
+h3{font-size:20px}
+a{color:var(--cob-ink)}
+p{margin:0 0 12px;max-width:68ch}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+nav{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding-block:14px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line);font-size:15px}
+nav b{font-family:"Space Grotesk";font-weight:600;margin-right:auto}
+nav a{color:var(--ink);text-decoration:none}
+nav a:hover{color:var(--cob-ink);text-decoration:underline}
+.strip{background:var(--cobalt);color:#fff}
+.strip .wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px 48px;align-items:start}
+.strip h1{font-size:clamp(32px,3.9vw,46px)}
+.strip p{color:#dfe6ff;font-size:17px;margin:0 0 14px}
+.tldr{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:15px;color:#fff}
+.tldr li{padding-left:22px;position:relative}
+.tldr li::before{content:"";position:absolute;left:0;top:.55em;width:10px;height:10px;border-radius:2px;background:#fff}
+.strip .wrap.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 24px;margin-top:20px;align-items:start}
+.facts div{border-top:1px solid #ffffff55;padding-top:8px}
+.facts strong{display:block;font:600 30px/1 "Space Grotesk";color:#fff}
+.facts span{font-size:14px;color:#dfe6ff}
+.zone{background:var(--zone)}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 24px;align-items:end;margin-bottom:16px}
+.head p{margin:0;color:var(--mute)}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--cobalt);color:#fff;border:0;font:600 15px Inter,sans-serif;padding:12px 20px;border-radius:4px;min-height:44px;cursor:pointer;text-decoration:none}
+.btn:hover{background:#0d32b8}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,.chip:focus-visible,nav a:focus-visible,#cmd:focus-visible{outline:3px solid #ffb700;outline-offset:2px}
+.sim{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.1fr);gap:18px;align-items:stretch}
+.term{background:#0b0d12;color:#e9ecf5;border-radius:8px;display:flex;flex-direction:column;overflow:hidden;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;border:1px solid #1d2333}
+.term .bar{display:flex;justify-content:space-between;gap:8px;padding:9px 14px;border-bottom:1px solid #1d2333;color:#8b93a8;font-size:13px}
+#out{flex:1;min-height:300px;max-height:430px;overflow:auto;padding:12px 14px}
+#out div{white-space:pre-wrap;overflow-wrap:anywhere}
+#out .tbl{white-space:pre;overflow-wrap:normal}
+#out .cmd{color:#fff}
+#out .cmd::before{content:"$ ";color:#7d9bff}
+#out .dim{color:#8b93a8}
+#out .ok{color:#3fd28a}
+#out .err{color:#ff7b7b}
+#out .hook{color:#9db3ff}
+#out .ca{color:#f0b23a}
+.prompt{display:flex;align-items:center;gap:8px;border-top:1px solid #1d2333;padding:8px 14px}
+.prompt span{color:#7d9bff}
+#cmd{flex:1;background:transparent;border:0;color:#fff;font:16px "JetBrains Mono",monospace;padding:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px 14px;border-top:1px solid #1d2333}
+.chip{background:#161b29;color:#e9ecf5;border:1px solid #2a3248;border-radius:4px;font:13px "JetBrains Mono",monospace;padding:8px 10px;min-height:40px;cursor:pointer;text-align:left;overflow-wrap:anywhere}
+.chip:hover{border-color:#7d9bff}
+.chip:disabled{opacity:.45;cursor:default}
+.chip.hot{border-color:#7d9bff;box-shadow:0 0 0 1px #7d9bff}
+.cluster{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.ctop{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;align-items:baseline}
+.ctop b{font-family:"Space Grotesk";font-size:18px}
+.ctop span{font-size:13px;color:var(--mute)}
+.traffic .lab{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:6px}
+.traffic .lab b{font-weight:600}
+.tbar{display:flex;height:28px;border-radius:4px;overflow:hidden;background:var(--zone)}
+.tbar i{display:block;height:100%;transition:width 1.2s ease;background-size:28px 28px;background-image:linear-gradient(90deg,#ffffff33 0 3px,transparent 3px)}
+#tb{background-color:var(--sb)}
+#tg{background-color:var(--sg)}
+@media(prefers-reduced-motion:no-preference){.tbar i{animation:flow 1s linear infinite}}
+@keyframes flow{to{background-position:28px 0}}
+.req{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--mute);margin-top:6px}
+.req b{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600}
+.hooks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.hk{border:1px solid var(--line);border-radius:4px;padding:7px 9px;font-size:13px;line-height:1.3;color:var(--mute)}
+.hk b{display:block;font:600 15px "Space Grotesk";color:var(--ink)}
+.hk[data-s=run]{border-color:var(--cob-ink);color:var(--cob-ink);box-shadow:inset 0 0 0 1px var(--cob-ink)}
+.hk[data-s=pass]{border-color:var(--pass);color:var(--pass)}
+.hk[data-s=fail]{border-color:var(--fail);color:var(--fail)}
+#nodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-height:212px;align-content:start}
+.node{border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--zone);transition:opacity .4s}
+.node.boot{border-style:dashed;opacity:.65}
+.node.rm{opacity:.35}
+.nh{display:flex;justify-content:space-between;gap:6px;font-size:12.5px;margin-bottom:6px}
+.nh b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nh span{color:var(--mute);flex:none}
+.slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.slots i,.pend i{display:block;aspect-ratio:1;border-radius:4px}
+.slot{border:1px dashed var(--line)}
+.pod.blue{background:var(--sb)}.pod.green{background:var(--sg)}.pod.batch{background:var(--sa)}
+.pod.ContainerCreating,.pod.Pending{background:transparent!important;border:2px dashed}
+.pod.blue.ContainerCreating,.pod.blue.Pending{border-color:var(--sb)}
+.pod.green.ContainerCreating,.pod.green.Pending{border-color:var(--sg)}
+.pod.batch.ContainerCreating,.pod.batch.Pending{border-color:var(--sa)}
+.pod.Terminating{opacity:.25}
+@media(prefers-reduced-motion:no-preference){.pod.ContainerCreating{animation:pulse .7s ease-in-out infinite alternate}}
+@keyframes pulse{to{opacity:.35}}
+.pend{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:13px;color:var(--mute);min-height:26px}
+.pend i{width:20px}
+.cfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px}
+.cfoot b{color:var(--ink);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.simnote{font-size:14px;color:var(--mute);margin-top:12px;max-width:none}
+.scroll{overflow-x:auto}
+.live{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px 48px;align-items:start}
+.big{font:600 clamp(56px,8vw,96px)/1 "Space Grotesk";color:var(--pass);letter-spacing:-.03em}
+.big+p{font-size:18px;margin-top:8px}
+.phase{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.phase b{font-weight:600}
+.phase .num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.phase .num strong{color:var(--pass)}
+.split{display:flex;height:10px;border-radius:2px;overflow:hidden;grid-column:1/-1;background:var(--zone)}
+.split i{display:block;height:100%}
+.canary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:18px}
+.canary div{border:1px solid var(--line);border-radius:6px;padding:10px}
+.canary strong{display:block;font:600 24px/1.1 "Space Grotesk";font-variant-numeric:tabular-nums}
+.canary span{font-size:13px;color:var(--mute)}
+.found{margin-top:22px}
+.found li{margin-bottom:8px}
+@media(max-width:900px){.live{grid-template-columns:minmax(0,1fr)}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:11px 12px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+td.y{color:var(--pass);font-weight:600;white-space:nowrap}
+td.n{color:var(--mute);white-space:nowrap}
+td small{display:block;color:var(--mute);font-size:13px;font-weight:400;white-space:normal}
+.fig{position:relative;min-height:400px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:14px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--zone);stroke-width:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;margin-top:18px}
+.card{border:1px solid var(--line);border-radius:6px;padding:20px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.card .n{font:600 14px "Space Grotesk";color:var(--cob-ink)}
+.card p{margin:0;color:var(--mute)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 0;padding:0;list-style:none}
+.tags li{font-size:13px;background:var(--zone);border-radius:3px;padding:2px 8px}
+.card a{font-size:14px;font-weight:500;margin-top:auto}
+.stack-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.stack-list span{border:1px solid var(--line);border-radius:3px;padding:5px 10px;font-size:15px}
+.cta{background:var(--cobalt);color:#fff}
+.cta .wrap{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:center;justify-content:space-between}
+.cta p{color:#dfe6ff;margin:6px 0 0}
+.cta .btn{background:#fff;color:#0b0d12}
+.cta .btn:hover{background:#dfe6ff}
+footer{font-size:14px;color:var(--mute)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+@media(max-width:900px){.strip .wrap,.sim{grid-template-columns:minmax(0,1fr)}.cluster{order:-1}}
+@media(max-width:600px){.strip .wrap.facts{grid-template-columns:repeat(2,minmax(0,1fr))}#nodes{grid-template-columns:repeat(2,minmax(0,1fr))}#out{min-height:240px;max-height:320px}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);font-weight:600;color:var(--mute);flex:none;text-align:left}.fig{min-height:500px}}
+</style>
+
+<nav aria-label="Sections">
+  <b>maxyana84-lab</b>
+  <a href="#play">Live demo</a>
+  <a href="#live">Live proof</a>
+  <a href="#proof">Proof</a>
+  <a href="#projects">Projects</a>
+  <a href="#stack">Stack</a>
+  <a href="#contact">Contact</a>
+</nav>
+
+<section class="strip band">
+  <div class="wrap">
+    <div>
+      <h1>Kubernetes releases that test themselves before they take traffic</h1>
+    </div>
+    <div>
+      <p>DevOps and cloud engineering portfolio. Five Helm projects for Kubernetes and AWS EKS, every one checked by CI on each pull request.</p>
+      <ul class="tldr">
+        <li>Blue-green releases with Helm hooks: scale up, smoke test, cut over or back out on their own</li>
+        <li>One chart for dev, staging and prod, with SealedSecrets, External Secrets and TLS</li>
+        <li>Cluster Autoscaler on EKS with least-privilege IAM through IRSA</li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap facts" id="facts"></div>
+</section>
+
+<section class="band zone" id="play">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h2>Run a release yourself</h2>
+        <p>Click a command or type one. The cluster on the right reacts the way the charts in this repo do.</p>
+      </div>
+      <button class="btn" id="tour" type="button">▶ Play the 60-second tour</button>
+    </div>
+    <div class="sim">
+      <div class="term">
+        <div class="bar"><span>bash · demo cluster</span><span id="busy">ready</span></div>
+        <div id="out" aria-live="polite"></div>
+        <form class="prompt" id="form" autocomplete="off"><span>$</span><input id="cmd" aria-label="Command" placeholder="type help, or click a command below" spellcheck="false"></form>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="cluster">
+        <div class="ctop"><b>Cluster</b><span>simulated · node group min 2, max 6 · 4 pod slots per node</span></div>
+        <div class="traffic">
+          <div class="lab"><b id="tlab">Service bg → slot blue</b><span>live traffic</span></div>
+          <div class="tbar"><i id="tb" style="width:100%"></i><i id="tg" style="width:0%"></i></div>
+          <div class="req"><span>to blue <b id="rb">0</b></span><span>to green <b id="rg">0</b></span><span>failed requests <b>0</b></span></div>
+        </div>
+        <div class="hooks">
+          <div class="hk" id="h0"><b>−5 scale</b>pre-upgrade</div>
+          <div class="hk" id="h1"><b>0 smoke test</b>post-upgrade</div>
+          <div class="hk" id="h2"><b>+5 cutover</b>post-upgrade</div>
+        </div>
+        <div id="nodes"></div>
+        <div class="pend"><span>Pending:</span><span id="pend"></span></div>
+        <div class="cfoot">
+          <span class="legend"><span><i style="background:var(--sb)"></i>bg-blue</span><span><i style="background:var(--sg)"></i>bg-green</span><span><i style="background:var(--sa)"></i>batch-processor</span></span>
+          <span>nodes <b id="sn"></b> · pods <b id="sp"></b> · revision <b id="sr"></b></span>
+        </div>
+      </div>
+    </div>
+    <p class="simnote">This runs in your browser. Hook order, weights, names and messages follow <a href="https://github.com/maxyana84-lab/helm-kubernetes-demo/tree/main/exercise-3/bluegreen">the blue-green chart</a> and <a href="https://github.com/maxyana84-lab/helm-kubernetes-demo/tree/main/exercise-4-cluster-autoscaler">the autoscaler exercise</a>. Timings are shortened from minutes to seconds.</p>
+  </div>
+</section>
+
+<section class="band" id="live">
+  <div class="wrap live">
+    <div>
+      <h2>Then the real thing: measured on a live cluster</h2>
+      <div class="big" id="lpErr">0</div>
+      <p>failed requests out of <b id="lpTot">2,336</b>, sent through the Ingress while the chart released, failed, released again and rolled back.</p>
+      <p style="color:var(--mute)">Every pull request starts a kind cluster with ingress-nginx and runs the chart under continuous traffic. One lost request fails the build. <a id="lpRun" href="https://github.com/maxyana84-lab/helm-kubernetes-demo/actions/runs/47908112630">Latest run</a> · <span id="lpMeta">Kubernetes v1.35, Helm 4</span></p>
+      <div class="found">
+        <h3>What it caught on the way</h3>
+        <ul>
+          <li><b>3 failed requests</b> at cutover: blue stopped before the ingress moved. Fixed with a drain wait.</li>
+          <li><b>Helm 4 refused the rollback</b>: it fought the hooks over replicas and selector. Fixed by rendering the live state with <code>lookup</code>.</li>
+          <li><b>2 failed requests</b> in a rolling update of the live slot. Fixed with a <code>preStop</code> sleep.</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div id="lpPhases"></div>
+      <div class="canary" id="lpCanary"></div>
+      <p class="simnote">Canary: share of 1000 real requests that reached green at each weight.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band zone" id="proof">
+  <div class="wrap">
+    <h2>What was tested, and where</h2>
+    <p>No inflated claims: each project says exactly how far it was taken.</p>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Project</th><th>Linted and asserted in CI</th><th>Deployed to a real cluster</th><th>AWS</th></tr></thead>
+        <tbody id="proofrows"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="pipeline">
+  <div class="wrap">
+    <div class="head">
+      <div><h2>Seven CI jobs on every pull request</h2><p>Each lane is a GitHub Actions job; each dot is a check that has to pass.</p></div>
+      <span class="legend" style="font-size:14px;color:var(--mute)"><span><i style="background:var(--bg);border:2px solid var(--ink);border-radius:50%"></i>render or validate</span><span><i style="background:var(--cob-ink);border-radius:50%"></i>runs on a kind cluster</span></span>
+    </div>
+    <div class="fig" id="fig" role="img" aria-label="The six GitHub Actions jobs and their steps, converging to a passing build"></div>
+  </div>
+</section>
+
+<section class="band zone" id="projects">
+  <div class="wrap">
+    <h2>Projects</h2>
+    <p>All in one repository: <a href="https://github.com/maxyana84-lab/helm-kubernetes-demo">helm-kubernetes-demo</a>.</p>
+    <div class="grid" id="cards"></div>
+  </div>
+</section>
+
+<section class="band" id="stack">
+  <div class="wrap">
+    <h2>Tools used in these projects</h2>
+    <div class="stack-list" id="stacklist"></div>
+  </div>
+</section>
+
+<section class="cta band" id="contact">
+  <div class="wrap">
+    <div>
+      <h2 style="margin:0">Read the code and the CI runs</h2>
+      <p>Charts, workflows and write-ups are public on GitHub.</p>
+    </div>
+    <a class="btn" href="https://github.com/maxyana84-lab/helm-kubernetes-demo">github.com/maxyana84-lab</a>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <span>DevOps &amp; cloud engineering portfolio</span>
+    <span>Practice projects with public stand-in images; no production systems.</span>
+  </div>
+</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const REPO='https://github.com/maxyana84-lab/helm-kubernetes-demo/tree/main/';
+
+/* ---------- static content ---------- */
+const jobs=[
+  {id:'lint-and-template',steps:['lint default','lint dev','lint prod','template']},
+  {id:'install-on-kind',steps:['kind create','install','smoke test','upgrade','rollback'],k:true},
+  {id:'myapp-multi-env',steps:['dev','staging','prod','required fails']},
+  {id:'exercise-2-library-umbrella',steps:['build.sh','lint','4/4/4/1','3/3/3/1']},
+  {id:'exercise-3-bluegreen',steps:['lint','counts','hook weights','canary','rollback']},
+  {id:'exercise-4-cluster-autoscaler',steps:['IAM policy','ClusterConfig','Deployment','values']},
+  {id:'live-proof',steps:['failed release','release','2nd release','rollback','canary'],k:true}
+];
+const projects=[
+  {t:'Hardened web app chart',path:'charts/webapp',d:'Deployment, Service, ConfigMap, ServiceAccount, optional Ingress and HPA, with dev and prod values.',tags:['Helm templating','probes','non-root, read-only FS','seccomp','HPA'],ci:'yes',kube:['yes','install, upgrade, rollback on kind in every CI run'],aws:'—'},
+  {t:'Three-tier app across environments',path:'charts/myapp',d:'Frontend, API and PostgreSQL. Dev runs a StatefulSet, staging adds backups and SealedSecrets, prod uses external RDS, ExternalSecrets, cert-manager TLS and alerts.',tags:['multi-env values','PDB','SealedSecrets','External Secrets','ServiceMonitor'],ci:'yes',kube:['no','rendered for each environment'],aws:'prod values target RDS and Secrets Manager'},
+  {t:'Library and umbrella charts',path:'exercise-2',d:'Four microservices whose templates are one-line includes from a shared library chart, configured by one umbrella chart.',tags:['library chart','dependencies','NetworkPolicy','anti-affinity','topology spread'],ci:'yes',kube:['no','built and resource counts asserted'],aws:'—'},
+  {t:'Blue-green with canary traffic',path:'exercise-3/bluegreen',d:'Hook-driven release: scale green, smoke test, cut over or back out, plus a rollback path and a Prometheus alert rule.',tags:['Helm hooks','NGINX canary','RBAC','PrometheusRule','promtool','zero downtime measured'],ci:'yes',kube:['yes','kind in CI on every PR, under traffic, 0 failed requests'],aws:'—'},
+  {t:'Cluster Autoscaler on AWS EKS',path:'exercise-4-cluster-autoscaler',d:'eksctl cluster with a 2 to 6 node group, least-privilege IAM policy, IRSA, Helm install and a stress Deployment to drive scale-up and scale-down.',tags:['EKS','eksctl','IAM','IRSA / OIDC','autoscaling'],ci:'yes',kube:['no','files validated'],aws:'written for EKS; the repo creates no AWS resources'}
+];
+const stack=['Kubernetes','Helm 3','GitHub Actions','kind','AWS EKS','IAM and IRSA','RDS','Secrets Manager','eksctl','NGINX Ingress','cert-manager','Sealed Secrets','External Secrets Operator','Prometheus Operator','promtool'];
+const totalSteps=jobs.reduce((a,j)=>a+j.steps.length,0);
+$('#facts').innerHTML=[[projects.length,'Helm projects'],[jobs.length,'CI jobs per pull request'],[0,'failed requests in live releases'],[3,'environments: dev, staging, prod']].map(([n,l])=>`<div><strong>${n}</strong><span>${l}</span></div>`).join('');
+$('#cards').innerHTML=projects.map((p,i)=>`<article class="card"><span class="n">Project ${i+1}</span><h3>${esc(p.t)}</h3><p>${esc(p.d)}</p><ul class="tags">${p.tags.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><a href="${REPO}${p.path}">${esc(p.path)}</a></article>`).join('');
+$('#proofrows').innerHTML=projects.map(p=>`<tr><td data-l="Project"><b>${esc(p.t)}</b></td><td data-l="CI" class="y">✓ yes</td><td data-l="Real cluster" class="${p.kube[0]==='yes'?'y':'n'}">${p.kube[0]==='yes'?'✓ yes':'not yet'}<small>${esc(p.kube[1])}</small></td><td data-l="AWS" class="n">${esc(p.aws)}</td></tr>`).join('');
+$('#stacklist').innerHTML=stack.map(s=>`<span>${esc(s)}</span>`).join('');
+
+/* ---------- live proof ---------- */
+const LP={phases:[
+  {phase:'failed-release',requests:481,errors:0,blue:481,green:0},
+  {phase:'release',requests:628,errors:0,blue:357,green:271},
+  {phase:'second-release',requests:746,errors:0,blue:0,green:746},
+  {phase:'rollback',requests:481,errors:0,blue:277,green:204}],
+  canary:[{weight:0,green_share:0},{weight:10,green_share:10.7},{weight:50,green_share:51.1},{weight:100,green_share:100}]};
+const PN={'failed-release':'Failed release: traffic stays on blue','release':'Release: cutover to green','second-release':'Second release while green is live','rollback':'Rollback to blue'};
+const nf=n=>Number(n).toLocaleString('en-US');
+function renderLP(d,meta){
+  const tot=d.phases.reduce((a,p)=>a+p.requests,0),err=d.phases.reduce((a,p)=>a+p.errors,0);
+  $('#lpErr').textContent=nf(err);$('#lpTot').textContent=nf(tot);
+  if(err)$('#lpErr').style.color='var(--fail)';
+  $('#lpPhases').innerHTML=d.phases.map(p=>{const n=Math.max(p.blue+p.green,1);return `<div class="phase"><b>${esc(PN[p.phase]||p.phase)}</b><span class="num"><strong>${nf(p.errors)}</strong> failed / ${nf(p.requests)}</span><div class="split" aria-label="${nf(p.blue)} served by blue, ${nf(p.green)} by green"><i style="width:${100*p.blue/n}%;background:var(--sb)"></i><i style="width:${100*p.green/n}%;background:var(--sg)"></i></div></div>`}).join('');
+  $('#lpCanary').innerHTML=d.canary.map(c=>`<div><span>weight ${Number(c.weight)}%</span><strong>${Number(c.green_share).toFixed(1)}%</strong><span>to green</span></div>`).join('');
+  if(meta){if(meta.run&&/^https:\/\/github\.com\//.test(meta.run))$('#lpRun').href=meta.run;$('#lpMeta').textContent=`Kubernetes ${meta.kubernetes||''} · ${String(meta.at||'').slice(0,10)}`}
+}
+renderLP(LP);
+fetch('live-proof/results.json').then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.phases)&&d.phases.length)renderLP(d,d)}).catch(()=>{});
+
+/* ---------- pipeline diagram ---------- */
+const fig=$('#fig');
+const drawFig=()=>{
+  const W=fig.clientWidth,H=fig.clientHeight,narrow=W<600;
+  const L=narrow?28:64,R=narrow?36:110,T=14,B=narrow?14:30;
+  const laneH=(H-T-B)/jobs.length,x0=L+(narrow?0:34),x1=W-R,srcY=T+(H-T-B)/2,endX=W-(narrow?16:44);
+  let s=`<circle cx="${L-12}" cy="${srcY}" r="9" fill="var(--ink)"/>`;
+  jobs.forEach((j,i)=>{
+    const y=T+laneH*i+laneH*.62,col=j.k?'var(--cob-ink)':'var(--ink)';
+    s+=`<path d="M${L-12} ${srcY} C ${x0-10} ${srcY}, ${L} ${y}, ${x0} ${y} L ${x1} ${y} C ${x1+40} ${y}, ${endX-40} ${srcY}, ${endX} ${srcY}" fill="none" stroke="${col}" stroke-width="${j.k?3:1.6}" opacity="${j.k?1:.55}"/>`;
+    s+=`<text x="${x0}" y="${y-laneH*.3}" style="font-weight:600${j.k?';fill:var(--cob-ink)':''}">${esc(j.id)}</text>`;
+    const n=j.steps.length,gap=(x1-x0-20)/n;
+    j.steps.forEach((st,k)=>{const cx=x0+20+gap*k+gap/2;
+      s+=`<circle cx="${cx}" cy="${y}" r="${j.k?7:6}" fill="${j.k?'var(--cob-ink)':'var(--zone)'}" stroke="${col}" stroke-width="2.5"/>`;
+      if(gap>96&&laneH>58)s+=`<text x="${cx}" y="${y+24}" text-anchor="middle" style="font-size:13px;fill:var(--mute)">${esc(st)}</text>`;});
+  });
+  s+=`<circle cx="${endX}" cy="${srcY}" r="16" fill="var(--pass)"/><path d="M${endX-7} ${srcY} l5 5 l9 -10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  fig.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${s}</svg>`;
+};
+const figRo=new ResizeObserver(drawFig);figRo.observe(fig);
+
+/* ---------- cluster simulator ---------- */
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const speed=reduce?.25:1;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms*speed));
+const rid=()=>Math.random().toString(36).slice(2,7);
+const CAP=4,MIN=2,MAX=6,BATCH=14;
+let nodes=[],pending=[],active='blue',rev=1,hist=[],busy=false,nodeSeq=0,reqB=0,reqG=0;
+const other=s=>s==='blue'?'green':'blue';
+const mkNode=()=>{nodeSeq++;return{name:`ip-10-0-${nodeSeq}-${17+nodeSeq*13}`,pods:[],ready:true,rm:false}};
+const allPods=()=>nodes.flatMap(n=>n.pods).concat(pending);
+const live=app=>allPods().filter(p=>p.app===app&&p.phase!=='Terminating');
+const running=app=>allPods().filter(p=>p.app===app&&p.phase==='Running').length;
+const freeNode=()=>nodes.find(n=>n.ready&&!n.rm&&n.pods.length<CAP);
+const podName=app=>(app==='batch'?'batch-processor-':'bg-'+app+'-')+rid();
+
+const out=$('#out');
+function print(t,c){const d=document.createElement('div');if(c)d.className=c;d.textContent=t;out.appendChild(d);out.scrollTop=out.scrollHeight;return d}
+async function echo(cmd){const d=print('','cmd');if(reduce){d.textContent=cmd;return}for(const ch of cmd){d.textContent+=ch;out.scrollTop=out.scrollHeight;await new Promise(r=>setTimeout(r,14))}await sleep(150)}
+function hook(i,s){const el=$('#h'+i);if(s)el.dataset.s=s;else delete el.dataset.s}
+const hooksClear=()=>[0,1,2].forEach(i=>hook(i));
+
+function render(){
+  const g=active==='green';
+  $('#tb').style.width=(g?0:100)+'%';$('#tg').style.width=(g?100:0)+'%';
+  $('#tlab').textContent=`Service bg → slot ${active}`;
+  $('#nodes').innerHTML=nodes.map(n=>`<div class="node${n.ready?'':' boot'}${n.rm?' rm':''}"><div class="nh"><b>${esc(n.name)}</b><span>${n.rm?'draining':n.ready?'Ready':'NotReady'}</span></div><div class="slots">${Array.from({length:CAP},(_,i)=>{const p=n.pods[i];return p?`<i class="pod ${p.app} ${p.phase}" title="${esc(p.id)} · ${p.phase}"></i>`:'<i class="slot"></i>'}).join('')}</div></div>`).join('');
+  $('#pend').innerHTML=pending.length?pending.map(p=>`<i class="pod ${p.app} Pending" title="${esc(p.id)} · Pending"></i>`).join(''):'none';
+  $('#sn').textContent=`${nodes.length}/${MAX}`;
+  $('#sp').textContent=allPods().filter(p=>p.phase==='Running').length;
+  $('#sr').textContent=rev;
+}
+function renderChips(){
+  const c=other(active),batch=live('batch').length>0;
+  const list=[
+    ['up',`helm upgrade bg ./bluegreen --set ${c}.image.tag=v${rev+1}`,true],
+    [batch?'unload':'load',batch?'kubectl delete -f batch-processor.yaml':'kubectl apply -f batch-processor.yaml'],
+    ['fail','helm upgrade bg ./bluegreen --set canary.tests.expectedStatus=418'],
+    ['rb','helm upgrade bg ./bluegreen --set rollback.enabled=true'],
+    ['pods','kubectl get pods'],['nodes','kubectl get nodes'],['hist','helm history bg']
+  ];
+  $('#chips').innerHTML=list.map(([k,t,hot])=>`<button type="button" class="chip${hot?' hot':''}" data-cmd="${esc(t)}"${busy?' disabled':''}>${esc(t)}</button>`).join('');
+  $('#tour').disabled=busy;$('#busy').textContent=busy?'running…':'ready';
+}
+
+async function schedulePending(){
+  const moved=[];
+  pending=pending.filter(p=>{if(p.phase==='Terminating')return true;const n=freeNode();if(!n)return true;p.phase='ContainerCreating';n.pods.push(p);moved.push(p);return false});
+  if(moved.length){render();await sleep(900);moved.forEach(p=>p.phase='Running');render()}
+}
+async function autoscale(){
+  if(!pending.length)return;
+  print(`cluster-autoscaler: ${pending.length} pods unschedulable (0/${nodes.length} nodes available: Insufficient cpu)`,'ca');
+  while(pending.length&&nodes.length<MAX){
+    const need=Math.min(Math.ceil(pending.length/CAP),MAX-nodes.length);
+    print(`cluster-autoscaler: scale-up: setting group eks-workers size ${nodes.length} → ${nodes.length+need}`,'ca');
+    const added=Array.from({length:need},()=>{const n=mkNode();n.ready=false;nodes.push(n);return n});
+    render();await sleep(1700);
+    added.forEach(n=>{n.ready=true;print(`node/${n.name} Ready`,'ok')});
+    await schedulePending();
+  }
+  if(pending.length)print(`cluster-autoscaler: max size ${MAX} reached, ${pending.length} pods stay Pending`,'err');
+}
+async function scaleDown(){
+  while(nodes.length>MIN){
+    const cand=[...nodes].sort((a,b)=>a.pods.length-b.pods.length)[0];
+    const free=nodes.filter(n=>n!==cand).reduce((a,n)=>a+CAP-n.pods.length,0);
+    if(cand.pods.length>free)break;
+    print(cand.pods.length?`cluster-autoscaler: ${cand.name} underutilized, evicting ${cand.pods.length} pods`:`cluster-autoscaler: ${cand.name} unneeded for 10m`,'ca');
+    cand.rm=true;const ev=cand.pods.splice(0);
+    ev.forEach(p=>{p.phase='ContainerCreating';freeNode().pods.push(p)});
+    render();await sleep(1200);
+    ev.forEach(p=>p.phase='Running');
+    nodes=nodes.filter(n=>n!==cand);
+    print(`cluster-autoscaler: scale-down: setting group eks-workers size ${nodes.length+1} → ${nodes.length}`,'ca');
+    render();await sleep(300);
+  }
+}
+async function scaleTo(app,n){
+  const cur=live(app);
+  if(cur.length<n){
+    const add=[];
+    for(let i=cur.length;i<n;i++){const p={id:podName(app),app,phase:'ContainerCreating'};const nd=freeNode();if(nd){nd.pods.push(p);add.push(p)}else{p.phase='Pending';pending.push(p)}}
+    render();await sleep(1000);add.forEach(p=>p.phase='Running');render();
+    await autoscale();
+  }else if(cur.length>n){
+    const rm=cur.slice(n);rm.forEach(p=>p.phase='Terminating');render();await sleep(800);
+    nodes.forEach(nd=>nd.pods=nd.pods.filter(p=>!rm.includes(p)));pending=pending.filter(p=>!rm.includes(p));
+    render();await schedulePending();
+  }
+}
+function newRev(status,desc){hist.forEach(h=>{if(status==='deployed'&&h.status==='deployed')h.status='superseded'});rev++;hist.push({rev,status,desc})}
+
+async function upgrade(fail){
+  hooksClear();
+  const from=active,cand=other(active),n=Math.max(running(from),1);
+  print(`Upgrading release "bg" (revision ${rev+1})`,'dim');
+  hook(0,'run');print(`[pre-upgrade hook, weight -5] scale bg-${cand}: replicas 0 → ${n}, wait for Ready`,'hook');
+  await scaleTo(cand,n);
+  if(running(cand)<n){hook(0,'fail');print(`  timed out: bg-${cand} ${running(cand)}/${n} Ready`,'err');await scaleTo(cand,0);newRev('failed','Upgrade "bg" failed: pre-upgrade hooks failed');print('Error: UPGRADE FAILED: pre-upgrade hooks failed','err');return}
+  print(`  deployment/bg-${cand} ${n}/${n} Ready`,'ok');hook(0,'pass');
+  hook(1,'run');print(`[post-upgrade hook, weight 0] smoke test: GET http://bg-${cand}/status/200`,'hook');await sleep(1000);
+  const ms=28+Math.floor(Math.random()*45);
+  if(fail){print(`  got HTTP 200 in ${ms} ms, expected 418 → annotate bluegreen-smoke-result=fail`,'err');hook(1,'fail')}
+  else{print(`  HTTP 200 in ${ms} ms (limit 500 ms) → annotate bluegreen-smoke-result=pass`,'ok');hook(1,'pass')}
+  hook(2,'run');print('[post-upgrade hook, weight 5] cutover: read verdict','hook');await sleep(600);
+  if(fail){
+    print(`  verdict fail: scale bg-${cand} → 0, traffic stays on ${from}`,'err');
+    await scaleTo(cand,0);hook(2,'fail');
+    newRev('failed','Upgrade "bg" failed: post-upgrade hooks failed');
+    print('Error: UPGRADE FAILED: post-upgrade hooks failed: job bg-cutover failed: BackoffLimitExceeded','err');
+    print(`Users saw no errors: ${from} kept serving the whole time.`,'dim');
+    return;
+  }
+  active=cand;render();print(`  patch service/bg selector slot=${cand}`,'ok');await sleep(900);
+  print(`  scale deployment/bg-${from} → 0`,'dim');await scaleTo(from,0);hook(2,'pass');
+  newRev('deployed','Upgrade complete');
+  print(`NAME: bg  STATUS: deployed  REVISION: ${rev}`,'ok');
+}
+async function rollback(){
+  hooksClear();
+  print(`Upgrading release "bg" with rollback.enabled=true (revision ${rev+1})`,'dim');
+  print('  pre-upgrade, smoke test and cutover hooks are skipped','dim');
+  hook(2,'run');print('[post-upgrade hook] rollback: blue takes traffic back','hook');
+  const n=Math.max(running('green'),running('blue'),3);
+  if(running('blue')<n){print(`  scale deployment/bg-blue → ${n}, wait for Ready`,'dim');await scaleTo('blue',n)}
+  active='blue';render();print('  patch service/bg selector slot=blue','ok');await sleep(700);
+  if(live('green').length){print('  scale deployment/bg-green → 0','dim');await scaleTo('green',0)}
+  hook(2,'pass');newRev('deployed','Upgrade complete (rollback)');
+  print(`NAME: bg  STATUS: deployed  REVISION: ${rev}`,'ok');
+}
+const pad=(a,w)=>a.map((c,i)=>String(c).padEnd(w[i])).join('');
+function getPods(){
+  const rows=nodes.flatMap(n=>n.pods.map(p=>[p.id,p.phase==='Running'?'1/1':'0/1',p.phase,n.name])).concat(pending.map(p=>[p.id,'0/1','Pending','<none>']));
+  print(pad(['NAME','READY','STATUS','NODE'],[24,7,19,0])+'\n'+rows.map(r=>pad(r,[24,7,19,0])).join('\n'),'tbl');
+}
+function getNodes(){print(pad(['NAME','STATUS','PODS'],[18,10,0])+'\n'+nodes.map(n=>pad([n.name,n.rm?'Draining':n.ready?'Ready':'NotReady',`${n.pods.length}/${CAP}`],[18,10,0])).join('\n'),'tbl')}
+function getHist(){print(pad(['REVISION','STATUS','DESCRIPTION'],[10,12,0])+'\n'+hist.map(h=>pad([h.rev,h.status,h.desc],[10,12,0])).join('\n'),'tbl')}
+function help(){print(['Commands in this simulation:','  helm upgrade bg ./bluegreen --set <slot>.image.tag=v2       blue-green release','  helm upgrade bg ./bluegreen --set canary.tests.expectedStatus=418   failing smoke test','  helm upgrade bg ./bluegreen --set rollback.enabled=true      roll back to blue','  kubectl apply -f batch-processor.yaml / kubectl delete -f …   trigger the autoscaler','  kubectl get pods | kubectl get nodes | helm history bg','  tour | reset | clear'].join('\n'),'dim')}
+
+function boot(){
+  nodeSeq=0;nodes=[mkNode(),mkNode()];pending=[];active='blue';rev=1;hist=[{rev:1,status:'deployed',desc:'Install complete'}];hooksClear();
+  for(let i=0;i<3;i++)freeNode().pods.push({id:podName('blue'),app:'blue',phase:'Running'});
+  out.textContent='';
+  print('helm install bg ./bluegreen --set blue.replicas=3','cmd');
+  print('NAME: bg  STATUS: deployed  REVISION: 1','ok');
+  print('deployment/bg-blue 3/3 Ready · deployment/bg-green 0/0 · service/bg → slot blue','dim');
+  print('Your turn: click the highlighted command to ship v2 with zero downtime.','dim');
+  render();renderChips();
+}
+async function exec(raw){
+  const c=raw.trim().replace(/\s+/g,' ');
+  if(!c)return;
+  if(c==='help')return help();
+  if(c==='clear'){out.textContent='';return}
+  if(c==='reset')return boot();
+  if(c==='tour')return tour(true);
+  if(/^kubectl get (pods?|po)\b/.test(c))return getPods();
+  if(/^kubectl get (nodes?|no)\b/.test(c))return getNodes();
+  if(/^helm (history|hist) bg/.test(c))return getHist();
+  if(/^helm upgrade bg\b/.test(c)){
+    if(/rollback\.enabled=true/.test(c))return rollback();
+    if(/expectedStatus=(?!200\b)\d+/.test(c))return upgrade(true);
+    return upgrade(false);
+  }
+  if(/^kubectl apply -f \S*batch/.test(c)){
+    if(live('batch').length){print('deployment.apps/batch-processor unchanged','dim');return}
+    print('deployment.apps/batch-processor created','ok');print(`  ${BATCH} replicas, each requesting 1 slot of cpu`,'dim');
+    await scaleTo('batch',BATCH);
+    print(`batch-processor ${running('batch')}/${BATCH} Running`,'ok');return;
+  }
+  if(/^kubectl delete -f \S*batch/.test(c)){
+    if(!live('batch').length){print('Error from server (NotFound): deployments.apps "batch-processor" not found','err');return}
+    print('deployment.apps "batch-processor" deleted','ok');
+    await scaleTo('batch',0);await sleep(500);await scaleDown();return;
+  }
+  if(/^helm install/.test(c)){print('Error: INSTALLATION FAILED: cannot re-use a name that is still in use (try reset)','err');return}
+  print(`${c.split(' ')[0]}: not part of this simulation. Type help.`,'err');
+}
+async function run(cmd,typed){
+  if(busy)return;busy=true;renderChips();
+  if(typed)print(cmd,'cmd');else await echo(cmd);
+  try{await exec(cmd)}catch(e){print('simulation error: '+e.message,'err')}
+  busy=false;renderChips();
+}
+async function tour(inside){
+  if(busy&&!inside)return;
+  if(!inside){busy=true;renderChips()}
+  print('— tour: failed release, good release, autoscaling, rollback —','dim');
+  const steps=[
+    ()=>'helm upgrade bg ./bluegreen --set canary.tests.expectedStatus=418',
+    ()=>`helm upgrade bg ./bluegreen --set ${other(active)}.image.tag=v${rev+1}`,
+    ()=>'kubectl apply -f batch-processor.yaml',
+    ()=>'kubectl delete -f batch-processor.yaml',
+    ()=>'helm upgrade bg ./bluegreen --set rollback.enabled=true',
+    ()=>'helm history bg'
+  ];
+  for(const s of steps){const cmd=s();await echo(cmd);try{await exec(cmd)}catch(e){print('simulation error: '+e.message,'err')}await sleep(900)}
+  print('Tour finished. Everything above is what the charts in the repo do, just faster.','dim');
+  if(!inside){busy=false;renderChips()}
+}
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b)run(b.dataset.cmd)});
+$('#form').addEventListener('submit',e=>{e.preventDefault();const v=$('#cmd').value;$('#cmd').value='';if(v.trim())run(v,true)});
+$('#tour').addEventListener('click',()=>tour(false));
+setInterval(()=>{if(document.hidden)return;const r=20+Math.floor(Math.random()*14);if(active==='blue')reqB+=r;else reqG+=r;$('#rb').textContent=reqB.toLocaleString('en-US');$('#rg').textContent=reqG.toLocaleString('en-US')},250);
+boot();
+}
+</script>

@@ -1,5 +1,8 @@
 {{- /* Primary Service: its selector (slot) decides which Deployment gets traffic. */}}
 {{- $ctx := dict "root" . }}
+{{- /* activeSlot applies at install; afterwards the cutover and rollback hooks own the selector, so keep the live one. */}}
+{{- $live := lookup "v1" "Service" .Release.Namespace (include "bg.fullname" .) }}
+{{- $slot := dig "spec" "selector" "slot" .Values.activeSlot $live }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -10,7 +13,7 @@ spec:
   type: ClusterIP
   selector:
     {{- include "bg.selectorLabels" $ctx | nindent 4 }}
-    slot: {{ .Values.activeSlot }}
+    slot: {{ $slot }}
   ports:
     - {name: http, port: {{ .Values.service.port }}, targetPort: http}
 ---

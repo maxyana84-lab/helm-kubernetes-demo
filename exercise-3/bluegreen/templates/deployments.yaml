@@ -1,12 +1,21 @@
 {{- include "bg.validate" . }}
+{{- /* After install the hooks own .spec.replicas. Helm 3 reverts live changes to fields in the manifest and
+       Helm 4 (server-side apply) refuses to overwrite them, so the chart renders the live values (lookup):
+       - blue and green keep their live replica count;
+       - on a normal upgrade green renders the count the pre-upgrade hook scales it to (blue's live count, or blue.replicas);
+       - without a cluster (helm template, first install) the values are used: green 0, on upgrade = blue.replicas. */}}
+{{- $blueLive := lookup "apps/v1" "Deployment" .Release.Namespace (include "bg.slotName" (dict "root" . "slot" "blue")) }}
+{{- $blueLiveReps := int (dig "spec" "replicas" 0 $blueLive) }}
 {{- range $slot := list "blue" "green" }}
 {{- $cfg := index $.Values $slot }}
 {{- $ctx := dict "root" $ "slot" $slot }}
-{{- /* Helm 3 reverts live drift on every field present in the manifest. The hooks scale the Deployments,
-       so the manifest must agree with them: on upgrade green follows blue; on rollback green is 0 and blue is up. */}}
+{{- $live := lookup "apps/v1" "Deployment" $.Release.Namespace (include "bg.slotName" $ctx) }}
 {{- $replicas := $cfg.replicas }}
-{{- if and (eq $slot "green") $.Release.IsUpgrade }}{{- $replicas = $.Values.blue.replicas }}{{- end }}
-{{- if and (eq $slot "green") $.Values.rollback.enabled }}{{- $replicas = 0 }}{{- end }}
+{{- if $live }}{{- $replicas = int (dig "spec" "replicas" 0 $live) }}{{- end }}
+{{- if and (eq $slot "green") $.Release.IsUpgrade (not $.Values.rollback.enabled) }}
+{{- $replicas = ternary $blueLiveReps $.Values.blue.replicas (ge $blueLiveReps 1) }}
+{{- end }}
+{{- if and (eq $slot "green") $.Values.rollback.enabled (not $live) }}{{- $replicas = 0 }}{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -41,6 +50,16 @@ spec:
           image: "{{ $cfg.image.repository }}:{{ $cfg.image.tag }}"
           ports:
             - {name: http, containerPort: {{ $.Values.containerPort }}}
+          {{- with $.Values.preStopSleepSeconds }}
+          lifecycle:
+            # stay up while the ingress controller drops this pod from its endpoints (Kubernetes 1.30+)
+            preStop:
+              sleep: {seconds: {{ . }}}
+          {{- end }}
+          {{- with $.Values.env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           readinessProbe:
             httpGet: {path: {{ $.Values.probes.path }}, port: http}
           livenessProbe:
