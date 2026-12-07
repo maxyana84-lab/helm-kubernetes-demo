@@ -114,6 +114,22 @@ nav a:hover{color:var(--cob-ink);text-decoration:underline}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .simnote{font-size:14px;color:var(--mute);margin-top:12px;max-width:none}
 .scroll{overflow-x:auto}
+.live{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px 48px;align-items:start}
+.big{font:600 clamp(56px,8vw,96px)/1 "Space Grotesk";color:var(--pass);letter-spacing:-.03em}
+.big+p{font-size:18px;margin-top:8px}
+.phase{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.phase b{font-weight:600}
+.phase .num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.phase .num strong{color:var(--pass)}
+.split{display:flex;height:10px;border-radius:2px;overflow:hidden;grid-column:1/-1;background:var(--zone)}
+.split i{display:block;height:100%}
+.canary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:18px}
+.canary div{border:1px solid var(--line);border-radius:6px;padding:10px}
+.canary strong{display:block;font:600 24px/1.1 "Space Grotesk";font-variant-numeric:tabular-nums}
+.canary span{font-size:13px;color:var(--mute)}
+.found{margin-top:22px}
+.found li{margin-bottom:8px}
+@media(max-width:900px){.live{grid-template-columns:minmax(0,1fr)}}
 table{border-collapse:collapse;width:100%;font-size:15px}
 th,td{text-align:left;padding:11px 12px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:600;font-size:14px;color:var(--mute)}
@@ -145,6 +161,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
 <nav aria-label="Sections">
   <b>maxyana84-lab</b>
   <a href="#play">Live demo</a>
+  <a href="#live">Live proof</a>
   <a href="#proof">Proof</a>
   <a href="#projects">Projects</a>
   <a href="#stack">Stack</a>
@@ -208,7 +225,31 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
   </div>
 </section>
 
-<section class="band" id="proof">
+<section class="band" id="live">
+  <div class="wrap live">
+    <div>
+      <h2>Then the real thing: measured on a live cluster</h2>
+      <div class="big" id="lpErr">0</div>
+      <p>failed requests out of <b id="lpTot">2,336</b>, sent through the Ingress while the chart released, failed, released again and rolled back.</p>
+      <p style="color:var(--mute)">Every pull request starts a kind cluster with ingress-nginx and runs the chart under continuous traffic. One lost request fails the build. <a id="lpRun" href="https://github.com/maxyana84-lab/helm-kubernetes-demo/actions/runs/47908112630">Latest run</a> · <span id="lpMeta">Kubernetes v1.35, Helm 4</span></p>
+      <div class="found">
+        <h3>What it caught on the way</h3>
+        <ul>
+          <li><b>3 failed requests</b> at cutover: blue stopped before the ingress moved. Fixed with a drain wait.</li>
+          <li><b>Helm 4 refused the rollback</b>: it fought the hooks over replicas and selector. Fixed by rendering the live state with <code>lookup</code>.</li>
+          <li><b>2 failed requests</b> in a rolling update of the live slot. Fixed with a <code>preStop</code> sleep.</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div id="lpPhases"></div>
+      <div class="canary" id="lpCanary"></div>
+      <p class="simnote">Canary: share of 1000 real requests that reached green at each weight.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band zone" id="proof">
   <div class="wrap">
     <h2>What was tested, and where</h2>
     <p>No inflated claims: each project says exactly how far it was taken.</p>
@@ -221,17 +262,17 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
   </div>
 </section>
 
-<section class="band zone" id="pipeline">
+<section class="band" id="pipeline">
   <div class="wrap">
     <div class="head">
-      <div><h2>Six CI jobs on every pull request</h2><p>Each lane is a GitHub Actions job; each dot is a check that has to pass.</p></div>
+      <div><h2>Seven CI jobs on every pull request</h2><p>Each lane is a GitHub Actions job; each dot is a check that has to pass.</p></div>
       <span class="legend" style="font-size:14px;color:var(--mute)"><span><i style="background:var(--bg);border:2px solid var(--ink);border-radius:50%"></i>render or validate</span><span><i style="background:var(--cob-ink);border-radius:50%"></i>runs on a kind cluster</span></span>
     </div>
     <div class="fig" id="fig" role="img" aria-label="The six GitHub Actions jobs and their steps, converging to a passing build"></div>
   </div>
 </section>
 
-<section class="band" id="projects">
+<section class="band zone" id="projects">
   <div class="wrap">
     <h2>Projects</h2>
     <p>All in one repository: <a href="https://github.com/maxyana84-lab/helm-kubernetes-demo">helm-kubernetes-demo</a>.</p>
@@ -239,7 +280,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
   </div>
 </section>
 
-<section class="band zone" id="stack">
+<section class="band" id="stack">
   <div class="wrap">
     <h2>Tools used in these projects</h2>
     <div class="stack-list" id="stacklist"></div>
@@ -276,21 +317,42 @@ const jobs=[
   {id:'myapp-multi-env',steps:['dev','staging','prod','required fails']},
   {id:'exercise-2-library-umbrella',steps:['build.sh','lint','4/4/4/1','3/3/3/1']},
   {id:'exercise-3-bluegreen',steps:['lint','counts','hook weights','canary','rollback']},
-  {id:'exercise-4-cluster-autoscaler',steps:['IAM policy','ClusterConfig','Deployment','values']}
+  {id:'exercise-4-cluster-autoscaler',steps:['IAM policy','ClusterConfig','Deployment','values']},
+  {id:'live-proof',steps:['failed release','release','2nd release','rollback','canary'],k:true}
 ];
 const projects=[
   {t:'Hardened web app chart',path:'charts/webapp',d:'Deployment, Service, ConfigMap, ServiceAccount, optional Ingress and HPA, with dev and prod values.',tags:['Helm templating','probes','non-root, read-only FS','seccomp','HPA'],ci:'yes',kube:['yes','install, upgrade, rollback on kind in every CI run'],aws:'—'},
   {t:'Three-tier app across environments',path:'charts/myapp',d:'Frontend, API and PostgreSQL. Dev runs a StatefulSet, staging adds backups and SealedSecrets, prod uses external RDS, ExternalSecrets, cert-manager TLS and alerts.',tags:['multi-env values','PDB','SealedSecrets','External Secrets','ServiceMonitor'],ci:'yes',kube:['no','rendered for each environment'],aws:'prod values target RDS and Secrets Manager'},
   {t:'Library and umbrella charts',path:'exercise-2',d:'Four microservices whose templates are one-line includes from a shared library chart, configured by one umbrella chart.',tags:['library chart','dependencies','NetworkPolicy','anti-affinity','topology spread'],ci:'yes',kube:['no','built and resource counts asserted'],aws:'—'},
-  {t:'Blue-green with canary traffic',path:'exercise-3/bluegreen',d:'Hook-driven release: scale green, smoke test, cut over or back out, plus a rollback path and a Prometheus alert rule.',tags:['Helm hooks','NGINX canary','RBAC','PrometheusRule'],ci:'yes',kube:['yes','kind, by hand: install, cutover, rollback, failed release'],aws:'—'},
+  {t:'Blue-green with canary traffic',path:'exercise-3/bluegreen',d:'Hook-driven release: scale green, smoke test, cut over or back out, plus a rollback path and a Prometheus alert rule.',tags:['Helm hooks','NGINX canary','RBAC','PrometheusRule','promtool','zero downtime measured'],ci:'yes',kube:['yes','kind in CI on every PR, under traffic, 0 failed requests'],aws:'—'},
   {t:'Cluster Autoscaler on AWS EKS',path:'exercise-4-cluster-autoscaler',d:'eksctl cluster with a 2 to 6 node group, least-privilege IAM policy, IRSA, Helm install and a stress Deployment to drive scale-up and scale-down.',tags:['EKS','eksctl','IAM','IRSA / OIDC','autoscaling'],ci:'yes',kube:['no','files validated'],aws:'written for EKS; the repo creates no AWS resources'}
 ];
-const stack=['Kubernetes','Helm 3','GitHub Actions','kind','AWS EKS','IAM and IRSA','RDS','Secrets Manager','eksctl','NGINX Ingress','cert-manager','Sealed Secrets','External Secrets Operator','Prometheus Operator'];
+const stack=['Kubernetes','Helm 3','GitHub Actions','kind','AWS EKS','IAM and IRSA','RDS','Secrets Manager','eksctl','NGINX Ingress','cert-manager','Sealed Secrets','External Secrets Operator','Prometheus Operator','promtool'];
 const totalSteps=jobs.reduce((a,j)=>a+j.steps.length,0);
-$('#facts').innerHTML=[[projects.length,'Helm projects'],[jobs.length,'CI jobs per pull request'],[totalSteps,'automated checks'],[3,'environments: dev, staging, prod']].map(([n,l])=>`<div><strong>${n}</strong><span>${l}</span></div>`).join('');
+$('#facts').innerHTML=[[projects.length,'Helm projects'],[jobs.length,'CI jobs per pull request'],[0,'failed requests in live releases'],[3,'environments: dev, staging, prod']].map(([n,l])=>`<div><strong>${n}</strong><span>${l}</span></div>`).join('');
 $('#cards').innerHTML=projects.map((p,i)=>`<article class="card"><span class="n">Project ${i+1}</span><h3>${esc(p.t)}</h3><p>${esc(p.d)}</p><ul class="tags">${p.tags.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><a href="${REPO}${p.path}">${esc(p.path)}</a></article>`).join('');
 $('#proofrows').innerHTML=projects.map(p=>`<tr><td data-l="Project"><b>${esc(p.t)}</b></td><td data-l="CI" class="y">✓ yes</td><td data-l="Real cluster" class="${p.kube[0]==='yes'?'y':'n'}">${p.kube[0]==='yes'?'✓ yes':'not yet'}<small>${esc(p.kube[1])}</small></td><td data-l="AWS" class="n">${esc(p.aws)}</td></tr>`).join('');
 $('#stacklist').innerHTML=stack.map(s=>`<span>${esc(s)}</span>`).join('');
+
+/* ---------- live proof ---------- */
+const LP={phases:[
+  {phase:'failed-release',requests:481,errors:0,blue:481,green:0},
+  {phase:'release',requests:628,errors:0,blue:357,green:271},
+  {phase:'second-release',requests:746,errors:0,blue:0,green:746},
+  {phase:'rollback',requests:481,errors:0,blue:277,green:204}],
+  canary:[{weight:0,green_share:0},{weight:10,green_share:10.7},{weight:50,green_share:51.1},{weight:100,green_share:100}]};
+const PN={'failed-release':'Failed release: traffic stays on blue','release':'Release: cutover to green','second-release':'Second release while green is live','rollback':'Rollback to blue'};
+const nf=n=>Number(n).toLocaleString('en-US');
+function renderLP(d,meta){
+  const tot=d.phases.reduce((a,p)=>a+p.requests,0),err=d.phases.reduce((a,p)=>a+p.errors,0);
+  $('#lpErr').textContent=nf(err);$('#lpTot').textContent=nf(tot);
+  if(err)$('#lpErr').style.color='var(--fail)';
+  $('#lpPhases').innerHTML=d.phases.map(p=>{const n=Math.max(p.blue+p.green,1);return `<div class="phase"><b>${esc(PN[p.phase]||p.phase)}</b><span class="num"><strong>${nf(p.errors)}</strong> failed / ${nf(p.requests)}</span><div class="split" aria-label="${nf(p.blue)} served by blue, ${nf(p.green)} by green"><i style="width:${100*p.blue/n}%;background:var(--sb)"></i><i style="width:${100*p.green/n}%;background:var(--sg)"></i></div></div>`}).join('');
+  $('#lpCanary').innerHTML=d.canary.map(c=>`<div><span>weight ${Number(c.weight)}%</span><strong>${Number(c.green_share).toFixed(1)}%</strong><span>to green</span></div>`).join('');
+  if(meta){if(meta.run&&/^https:\/\/github\.com\//.test(meta.run))$('#lpRun').href=meta.run;$('#lpMeta').textContent=`Kubernetes ${meta.kubernetes||''} · ${String(meta.at||'').slice(0,10)}`}
+}
+renderLP(LP);
+fetch('live-proof/results.json').then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.phases)&&d.phases.length)renderLP(d,d)}).catch(()=>{});
 
 /* ---------- pipeline diagram ---------- */
 const fig=$('#fig');
